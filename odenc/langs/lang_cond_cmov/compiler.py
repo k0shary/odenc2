@@ -1,7 +1,7 @@
 import odenc.langs.lang_cond.compiler as compiler_cond
 from odenc import Program
 from odenc.langs.lang_cond_cmov.pretty import PrettyPrinter
-from odenc.x86_ast import X86Program
+from odenc.x86_ast import Immediate, Instr, Reg, X86Instr, X86Program
 
 
 class Compiler(compiler_cond.Compiler):
@@ -24,3 +24,15 @@ class Compiler(compiler_cond.Compiler):
     def mark_cmov_ternary_program(self, prog: Program) -> Program:
         # TODO: Implement conversion of suitable IfThenElseExpr to CMovIfThenElseExpr
         return prog
+
+    def patch_instr(self, instr: X86Instr) -> list[X86Instr]:
+        match instr:
+            case Instr("cmpq", [source, Immediate() as dest]):
+                # The ordinary branch path can still leave a literal here.
+                scratch = Reg("rax")
+                return [
+                    Instr("movq", [dest, scratch]),
+                    Instr("cmpq", [source, scratch]),
+                ]
+            case _:
+                return super().patch_instr(instr)
