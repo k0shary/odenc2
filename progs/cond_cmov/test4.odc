@@ -1,0 +1,8 @@
+// TEST {"in": [0, 27], "expected_out": [20, 2, 27]}
+var x, t;
+x = input();
+t = x ? input() : 20;
+print(t);
+t = (x != 0 && input() == 1) ? 1 : 2;
+print(t);
+print(input());

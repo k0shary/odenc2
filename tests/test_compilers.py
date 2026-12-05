@@ -1,11 +1,12 @@
+import subprocess as sp
 import tempfile
 import unittest
 from pathlib import Path
 
-import subprocess as sp
-from odenc.langs import Language, LangVar, LangOps, LangCond, LangCmp
+from odenc.ast import CMovIfThenElseExpr, IfStmt, IfThenElseExpr
 from odenc.interpreter.io import MockIo
-from tests.utils import search_test_programs_for, load_test_program
+from odenc.langs import LangCmp, LangCond, LangCondCMov, LangOps, Language, LangVar
+from tests.utils import load_test_program, search_test_programs_for
 
 IGNORED_EXPECTIONS = ["VariableAlreadyDeclared", "UnknownVariable"]
 
@@ -22,6 +23,32 @@ class CompilersTest(unittest.TestCase):
 
     def test_cond(self):
         self.compiler_test(LangCond(), rco_test=False)
+
+    def test_cond_cmov(self):
+        self.compiler_test(LangCondCMov(), rco_test=False)
+
+    def test_mark_cmov_ternary(self):
+        lang = LangCondCMov()
+        compiler = lang.compiler()
+        program = lang.parse(
+            """
+            var x, y, t;
+            t = (x < y) ? 1 : 2;
+            t = x ? 1 : 2;
+            t = (x < y) ? input() : 2;
+            t = (x < y && y < t) ? 1 : 2;
+            if (x != y) { t = (x == y) ? y : x; } else { t = 0; }
+            """
+        )
+        program = compiler.rco_program(compiler.remap_ops_program(program))
+        marked = compiler.mark_cmov_ternary_program(program)
+        first, bare, effectful, compound, nested = marked.body.block.stmts
+
+        self.assertIsInstance(first.value, CMovIfThenElseExpr)
+        for assignment in (bare, effectful, compound):
+            self.assertIsInstance(assignment.value, IfThenElseExpr)
+        self.assertIsInstance(nested, IfStmt)
+        self.assertIsInstance(nested.true.stmts[0].value, CMovIfThenElseExpr)
 
     def compiler_test(self, lang: Language, rco_test=True, remap_ops_test=True):
         prog_files = search_test_programs_for(lang)

@@ -1,0 +1,11 @@
+// TEST {"expected_out": [9223372036854775807, -4294967296, -4294967296]}
+var bound, high, low, t;
+bound = 4294967296;
+high = 9223372036854775807;
+low = -4294967296;
+t = (bound == bound) ? high : 0;
+print(t);
+t = (1 > bound) ? 0 : low;
+print(t);
+t = (1 > 4294967296) ? 0 : -4294967296;
+print(t);
