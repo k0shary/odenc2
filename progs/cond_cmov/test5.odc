@@ -1,0 +1,7 @@
+// TEST {"in": [9, 21], "expected_out": [5, 9, 21]}
+var t;
+t = (2 < 1) ? input() : 5;
+print(t);
+t = (1 < 2) ? input() : 5;
+print(t);
+print(input());

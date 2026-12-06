@@ -1,0 +1,17 @@
+// TEST {"in": [3], "expected_out": [10, 40]}
+var x, t;
+x = input();
+
+if (x < 5) {
+    t = (x < 4) ? 10 : 20;
+} else {
+    t = (x > 10) ? 50 : 60;
+}
+print(t);
+
+if (x > 5) {
+    t = (x < 10) ? 10 : 20;
+} else {
+    t = (x == 5) ? 30 : 40;
+}
+print(t);
