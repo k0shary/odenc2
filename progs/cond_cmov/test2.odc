@@ -1,0 +1,8 @@
+// TEST {"in": [-4, 7], "expected_out": [-4, 7]}
+var x, y, t;
+x = input();
+y = input();
+t = (x < y) ? x : y;
+print(t);
+t = (y < x) ? x : y;
+print(t);
