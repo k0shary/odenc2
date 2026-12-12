@@ -1,7 +1,15 @@
 import odenc.langs.lang_cond.compiler as compiler_cond
 from odenc import Program
 from odenc.interpreter import UnexpectedAstNode
-from odenc.x86_ast import X86Program, X86Block, Jump, AsmLabel, Comment, X86Function
+from odenc.x86_ast import (
+    X86Program,
+    X86Block,
+    Jump,
+    JumpIf,
+    AsmLabel,
+    Comment,
+    X86Function,
+)
 
 
 class Compiler(compiler_cond.Compiler):
@@ -24,7 +32,7 @@ class Compiler(compiler_cond.Compiler):
             body = bodies[label]
 
             if isinstance(body, X86Function):
-                return body.block 
+                return body.block
 
             return body
 
@@ -33,24 +41,75 @@ class Compiler(compiler_cond.Compiler):
 
             if isinstance(body, X86Function):
                 bodies[label] = X86Function(
-                        block,
-                        body.var_decls,
-                        body.stack_frame_size, 
-                        )
+                    block,
+                    body.var_decls,
+                    body.stack_frame_size,
+                )
             else:
                 bodies[label] = block
-        for start in list(cfg.nodes):
 
+        ##counting references to know if we can remove labeæ
+        references = {label: 0 for label in bodies}
+
+        for label in bodies:
+            block = get_block(label)
+
+            for instr in block.get_instructions():
+                match instr:
+                    case Jump(target):
+                        if target in references:
+                            references[target] += 1
+
+                    case JumpIf(_, target):
+                        if target in references:
+                            references[target] += 1
+
+        for start in list(cfg.nodes):
             if start not in bodies or start in merged:
                 continue
+            ###check last if not uncoditional we stop
+            current = start
+            while current in bodies:
+                front = get_block(current)
 
+                if not front.instrs:
+                    break
+                last_instr = front.instrs[-1]
+
+                if not isinstance(last_instr, Jump):
+                    break
+
+                ##finding target, it must not be current block and must still exist
+                ##and cfg must confirm its a tail edge
+                target = last_instr.label
+                if target == "main":
+                    break
+
+                if target == current or target not in bodies:
+                    break
+
+                if not cfg.has_edge(current, target):
+                    break
+
+                if not cfg.edges[current, target]["tail"]:
+                    break
+
+                include_tail_label = references[target] > 1
+
+                ##merge
+                tail = get_block(target)
+
+                new_block = self.fto_replace_tail_jump_block(
+                    front, target, tail, include_tail_label
+                )
+                set_block(current, new_block)
+
+                ###delete merged block
+                del bodies[target]
+                merged.add(target)
+                references[target] -= 1
 
         return X86Program(bodies)
-
-
-
-
-
 
     def fto_replace_tail_jump_block(
         self, front: X86Block, tail_label: str, tail: X86Block, include_tail_label=False
