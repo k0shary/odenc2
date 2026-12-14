@@ -68,13 +68,23 @@ class Compiler(compiler_cond.Compiler):
             if start not in bodies or start in merged:
                 continue
             ###check last if not uncoditional we stop
-            current = start
-            while current in bodies:
-                front = get_block(current)
+            current = start 
+            front = get_block(start)
+
+            while True:
 
                 if not front.instrs:
                     break
-                last_instr = front.instrs[-1]
+                jump_index = next(
+                        (
+                            i for i in range(len(front.instrs) -1, -1, -1)
+                            if not isinstance(front.instrs[i], (Comment, AsmLabel))
+                            ),
+                        None,
+                        )
+                if jump_index is None:
+                    break
+                last_instr = front.instrs[jump_index]
 
                 if not isinstance(last_instr, Jump):
                     break
@@ -85,7 +95,11 @@ class Compiler(compiler_cond.Compiler):
                 if target == "main":
                     break
 
-                if target == current or target not in bodies:
+                if target == start or target == current:
+                    break
+                if target not in bodies:
+                    break
+                if isinstance(bodies[target], X86Function):
                     break
 
                 if not cfg.has_edge(current, target):
@@ -102,12 +116,15 @@ class Compiler(compiler_cond.Compiler):
                 new_block = self.fto_replace_tail_jump_block(
                     front, target, tail, include_tail_label
                 )
-                set_block(current, new_block)
+                set_block(start, new_block)
+                front = new_block
 
                 ###delete merged block
                 del bodies[target]
                 merged.add(target)
                 references[target] -= 1
+
+                current = target
 
         return X86Program(bodies)
 
